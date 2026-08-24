@@ -267,5 +267,6 @@ export const testOnChainContextState = (initialState?: Partial<OnChainContextSta
     readOnChainData: jest.fn(),
     onChainScores: {},
     onChainLastUpdates: {},
+    onChainFetchFailed: false,
   };
 };

@@ -9,7 +9,12 @@ import { chains } from "../utils/chains";
 
 import { PROVIDER_ID } from "@gitcoin/passport-types";
 
-import { decodeProviderInformation, decodeScoreAttestation, getAttestationData } from "../utils/onChainStamps";
+import {
+  AttestationData,
+  decodeProviderInformation,
+  decodeScoreAttestation,
+  getAttestationData,
+} from "../utils/onChainStamps";
 import { FeatureFlags } from "../config/feature_flags";
 import { Attestation } from "@ethereum-attestation-service/eas-sdk";
 
@@ -37,6 +42,7 @@ export interface OnChainContextState {
   onChainLastUpdates: OnChainLastUpdates;
   activeChainProviders: OnChainProviderType[];
   onChainScores: OnChainScores;
+  onChainFetchFailed: boolean;
   readOnChainData: (overrideChain?: string) => Promise<void>;
 }
 
@@ -45,6 +51,7 @@ const startingState: OnChainContextState = {
   onChainLastUpdates: {},
   activeChainProviders: [],
   onChainScores: {},
+  onChainFetchFailed: false,
   readOnChainData: async (): Promise<void> => {},
 };
 
@@ -63,6 +70,7 @@ export const OnChainContextProvider = ({ children }: { children: any }) => {
   const [activeChainProviders, setActiveChainProviders] = useState<OnChainProviderType[]>([]);
   const [onChainScores, setOnChainScores] = useState<OnChainScores>({});
   const [onChainLastUpdates, setOnChainLastUpdates] = useState<OnChainLastUpdates>({});
+  const [onChainFetchFailed, setOnChainFetchFailed] = useState(false);
 
   const savePassportLastUpdated = useCallback((attestation: Attestation, chainId: string) => {
     const lastUpdated = new Date(Number(BigInt(attestation.time.toString())) * 1000);
@@ -77,6 +85,7 @@ export const OnChainContextProvider = ({ children }: { children: any }) => {
       const chain = overrideChain || connectedChain;
       if (address && chain) {
         try {
+          setOnChainFetchFailed(false);
           const activeChainIds = chains
             .filter(({ attestationProvider }) => attestationProvider?.status === "enabled")
             .map(({ id }) => id);
@@ -87,14 +96,18 @@ export const OnChainContextProvider = ({ children }: { children: any }) => {
 
           await Promise.all(
             activeChainIds.map(async (chainId: string) => {
-              const passportAttestationData = await getAttestationData(address, chainId as keyof typeof onchainInfo);
-
-              if (!passportAttestationData) {
+              let passportAttestationData: AttestationData | undefined;
+              try {
+                passportAttestationData = await getAttestationData(address, chainId as keyof typeof onchainInfo);
+              } catch {
                 if (chainId === chain) {
                   setActiveChainProviders([]);
+                  setOnChainFetchFailed(true);
                 }
                 return;
               }
+
+              if (!passportAttestationData) return;
 
               // Only if a passport attestation has been properly loaded
               const { onChainProviderInfo, hashes, issuanceDates, expirationDates } = await decodeProviderInformation(
@@ -152,8 +165,9 @@ export const OnChainContextProvider = ({ children }: { children: any }) => {
       onChainLastUpdates,
       readOnChainData,
       onChainScores,
+      onChainFetchFailed,
     }),
-    [onChainProviders, activeChainProviders, onChainLastUpdates, readOnChainData, onChainScores]
+    [onChainProviders, activeChainProviders, onChainLastUpdates, readOnChainData, onChainScores, onChainFetchFailed]
   );
 
   return <OnChainContext.Provider value={providerProps}>{children}</OnChainContext.Provider>;

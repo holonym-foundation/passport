@@ -17,10 +17,7 @@ export type AttestationData = {
   score: Attestation;
 };
 
-export async function getAttestationData(
-  address: string,
-  chainId: keyof typeof onchainInfo
-): Promise<AttestationData | undefined> {
+export async function getAttestationData(address: string, chainId: keyof typeof onchainInfo): Promise<AttestationData> {
   try {
     const activeChainRpc = chains.find((chain) => chain.id === chainId)?.rpcUrl;
 
@@ -53,6 +50,7 @@ export async function getAttestationData(
   } catch (e: any) {
     datadogLogs.logger.error("Failed to check onchain status", e);
     datadogRum.addError(e);
+    throw e;
   }
 }
 

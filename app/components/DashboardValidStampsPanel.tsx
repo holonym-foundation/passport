@@ -42,7 +42,7 @@ const StampsList = ({ className, onChainPlatformIds }: StampsListProps) => {
 
 export const DashboardValidStampsPanel = ({ className }: { className: string }) => {
   const { verifiedPlatforms, allProvidersState } = useContext(CeramicContext);
-  const { activeChainProviders } = useContext(OnChainContext);
+  const { activeChainProviders, onChainFetchFailed, readOnChainData } = useContext(OnChainContext);
 
   const hasOnchainProviders = useCallback(
     (platformId: PLATFORM_ID) => {
@@ -76,6 +76,14 @@ export const DashboardValidStampsPanel = ({ className }: { className: string }) 
       <div className="my-2">Valid Stamps</div>
       <div className="h-[2px] w-full bg-gradient-to-r from-background via-foreground-2 to-background" />
       <StampsList className="m-6" onChainPlatformIds={onChainPlatformIds} />
+      {onChainFetchFailed && (
+        <div className="mb-3 flex flex-col items-center gap-1 text-sm text-color-2">
+          <span>Couldn&apos;t load on-chain data.</span>
+          <button className="underline hover:text-foreground" onClick={() => readOnChainData()}>
+            Try again
+          </button>
+        </div>
+      )}
       <InitiateOnChainButton className="mb-2" />
       <span className={`mb-2 text-sm ${anyOnchain ? "visible" : "invisible"}`}>
         <OnchainMarker /> = Onchain
